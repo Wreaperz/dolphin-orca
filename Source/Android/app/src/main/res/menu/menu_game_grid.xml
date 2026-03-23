@@ -27,6 +27,16 @@
         app:showAsAction="ifRoom"/>
 
     <item
+        android:id="@+id/menu_netplay_join"
+        android:title="@string/netplay_join_netplay"
+        app:showAsAction="never"/>
+
+    <item
+        android:id="@+id/menu_netplay_browse"
+        android:title="@string/netplay_browse_sessions"
+        app:showAsAction="never"/>
+
+    <item
         android:id="@+id/menu_install_wad"
         android:title="@string/grid_menu_install_wad"
         app:showAsAction="never"/>

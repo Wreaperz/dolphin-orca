@@ -16,6 +16,7 @@ import org.dolphinemu.dolphinemu.DolphinApplication;
 import org.dolphinemu.dolphinemu.R;
 import org.dolphinemu.dolphinemu.activities.ConvertActivity;
 import org.dolphinemu.dolphinemu.features.cheats.ui.CheatsActivity;
+import org.dolphinemu.dolphinemu.features.netplay.ui.NetPlaySetupActivity;
 import org.dolphinemu.dolphinemu.features.riivolution.ui.RiivolutionBootActivity;
 import org.dolphinemu.dolphinemu.features.settings.model.Settings;
 import org.dolphinemu.dolphinemu.features.settings.model.StringSetting;
@@ -40,6 +41,7 @@ public class GamePropertiesDialog extends DialogFragment
   public static final String ARG_DISC_NUMBER = "disc_number";
   private static final String ARG_PLATFORM = "platform";
   private static final String ARG_SHOULD_ALLOW_CONVERSION = "should_allow_conversion";
+  private static final String ARG_TITLE = "title";
 
   public static GamePropertiesDialog newInstance(GameFile gameFile)
   {
@@ -53,6 +55,7 @@ public class GamePropertiesDialog extends DialogFragment
     arguments.putInt(ARG_DISC_NUMBER, gameFile.getDiscNumber());
     arguments.putInt(ARG_PLATFORM, gameFile.getPlatform());
     arguments.putBoolean(ARG_SHOULD_ALLOW_CONVERSION, gameFile.shouldAllowConversion());
+    arguments.putString(ARG_TITLE, gameFile.getTitle());
     fragment.setArguments(arguments);
 
     return fragment;
@@ -115,6 +118,12 @@ public class GamePropertiesDialog extends DialogFragment
 
     itemsBuilder.add(R.string.properties_edit_cheats, (dialog, i) ->
             CheatsActivity.launch(getContext(), gameId, gameTdbId, revision, isWii));
+
+    final String title = requireArguments().getString(ARG_TITLE, gameId);
+
+    itemsBuilder.add(R.string.netplay_host_netplay, (dialog, i) ->
+            startActivity(NetPlaySetupActivity.newIntentForHost(
+                    requireContext(), path, gameId, title)));
 
     itemsBuilder.add(R.string.properties_clear_game_settings, (dialog, i) ->
             clearGameSettingsWithConfirmation(gameId));

@@ -33,6 +33,8 @@ add_library(main SHARED
   Input/NumericSetting.cpp
   Input/NumericSetting.h
   MainAndroid.cpp
+  NetPlay/NetPlayAndroid.cpp
+  NetPlay/NetPlayAndroid.h
   RiivolutionPatches.cpp
   SkylanderConfig.cpp
   WiiUtils.cpp

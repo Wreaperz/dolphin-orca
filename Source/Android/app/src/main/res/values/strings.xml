@@ -975,4 +975,46 @@ It can efficiently compress both junk data and encrypted Wii data.
     <string name="achievements_logout">Log Out</string>
     <string name="achievements_login_in_progress">Logging In</string>
     <string name="achievements_login_failed">Login Failed</string>
+
+    <!-- NetPlay -->
+    <string name="netplay_title">NetPlay</string>
+    <string name="netplay_join">Join</string>
+    <string name="netplay_host">Host</string>
+    <string name="netplay_nickname">Nickname</string>
+    <string name="netplay_use_traversal">Use Traversal Server</string>
+    <string name="netplay_host_code">Host Code</string>
+    <string name="netplay_ip_address">IP Address</string>
+    <string name="netplay_port">Port</string>
+    <string name="netplay_use_upnp">Forward Port (UPnP)</string>
+    <string name="netplay_selected_game">Selected Game</string>
+    <string name="netplay_nickname_required">Nickname is required</string>
+    <string name="netplay_address_required">Address or host code is required</string>
+    <string name="netplay_join_failed">Failed to join session</string>
+    <string name="netplay_host_failed">Failed to host session</string>
+    <string name="netplay_no_game_selected">No game selected</string>
+    <string name="netplay_select_game_hint">Select a game from the game list first</string>
+    <string name="netplay_lobby">NetPlay Lobby</string>
+    <string name="netplay_room_code">Room Code</string>
+    <string name="netplay_copy">Copy</string>
+    <string name="netplay_code_copied">Host code copied to clipboard</string>
+    <string name="netplay_current_game">Game</string>
+    <string name="netplay_players">Players</string>
+    <string name="netplay_buffer_size">Buffer</string>
+    <string name="netplay_chat_hint">Type a message…</string>
+    <string name="netplay_send">Send</string>
+    <string name="netplay_start_game">Start Game</string>
+    <string name="netplay_stop_game">Stop Game</string>
+    <string name="netplay_kick">Kick</string>
+    <string name="netplay_disconnect_title">Disconnect?</string>
+    <string name="netplay_disconnect_message">Are you sure you want to leave the NetPlay session?</string>
+    <string name="netplay_disconnect">Disconnect</string>
+    <string name="netplay_disconnected">Disconnected from NetPlay session</string>
+    <string name="netplay_server_browser">Server Browser</string>
+    <string name="netplay_no_sessions">No sessions found</string>
+    <string name="netplay_refresh">Refresh</string>
+    <string name="netplay_in_game">In Game</string>
+    <string name="netplay_joining_session">Joining %s…</string>
+    <string name="netplay_host_netplay">Host NetPlay</string>
+    <string name="netplay_join_netplay">Join NetPlay</string>
+    <string name="netplay_browse_sessions">Browse Sessions</string>
 </resources>
