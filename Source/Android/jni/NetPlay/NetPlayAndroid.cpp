@@ -12,6 +12,7 @@
 #include <android/log.h>
 #include <jni.h>
 
+#include "Common/CommonPaths.h"
 #include "Common/CommonTypes.h"
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
@@ -19,6 +20,8 @@
 #include "Common/Version.h"
 
 #include "Core/Boot/Boot.h"
+#include "Core/IOS/FS/FileSystem.h"
+#include "Core/IOS/FS/HostBackend/FS.h"
 #include "Core/Config/NetplaySettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
@@ -442,11 +445,14 @@ void AndroidNetPlayUI::SetChunkedProgress(int pid, u64 progress)
 
 void AndroidNetPlayUI::SetHostWiiSyncData(std::vector<u64> titles, std::string redirect_folder)
 {
-  // Store the Wii sync data on the client for when game starts
+  // Store the Wii sync data on the client for when game starts.
+  // The filesystem is created from the NAND path; the actual sync data
+  // is already written to disk by the chunked data transfer.
   if (s_netplay_client)
   {
-    auto fs = std::make_unique<IOS::HLE::FS::HostFileSystem>(
-        IOS::HLE::FS::Location::Session, std::vector<u64>{});
+    const std::string wii_root =
+        File::GetUserPath(D_USER_IDX) + "Wii" GC_MEMCARD_NETPLAY DIR_SEP;
+    auto fs = std::make_unique<IOS::HLE::FS::HostFileSystem>(wii_root);
     s_netplay_client->SetWiiSyncData(std::move(fs), std::move(titles),
                                      std::move(redirect_folder));
   }
@@ -672,7 +678,7 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
         if (file->GetFilePath() == game_path)
         {
           NetPlay::GetNetPlayServer()->ChangeGame(file->GetSyncIdentifier(),
-                                                   file->GetNetPlayName(file->GetGameID()));
+                                                   file->GetLongName());
         }
       });
     }
@@ -902,7 +908,7 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_getPlayers(JNIEnv*
 JNIEXPORT jstring JNICALL
 Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_getHostCode(JNIEnv* env, jclass)
 {
-  const auto* traversal_client = g_TraversalClient.get();
+  const auto* traversal_client = Common::g_TraversalClient.get();
   if (!traversal_client)
     return ToJString(env, "");
 
