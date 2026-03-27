@@ -59,6 +59,12 @@ class NetPlayViewModel : ViewModel(), NetPlayListener {
 
     fun register() {
         NativeNetPlay.listener = this
+        // Sync initial state from native side
+        if (NativeNetPlay.isConnected()) {
+            _connectionState.value = ConnectionState.CONNECTED
+            refreshPlayers()
+            refreshHostCode()
+        }
     }
 
     fun unregister() {

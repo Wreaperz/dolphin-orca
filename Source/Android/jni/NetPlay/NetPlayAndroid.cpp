@@ -632,11 +632,27 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
   const std::string player_name = GetJString(env, jPlayerName);
   const u16 host_port = static_cast<u16>(port);
 
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: path=%s id=%s player=%s port=%d traversal=%d upnp=%d",
+                      game_path.c_str(), game_id.c_str(), player_name.c_str(),
+                      host_port, (int)useTraversal, (int)useUpnp);
+
+  // Clean up any previous session first
+  NetPlay::ClearNetPlayClient();
+  NetPlay::ClearNetPlayServer();
+  NetPlay::ClearAndroidNetPlayUI();
+
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG, "hostGame: cleaned up previous session");
+
   // Read traversal settings from config
   const std::string traversal_host = Config::Get(Config::NETPLAY_TRAVERSAL_SERVER);
   const u16 traversal_port = Config::Get(Config::NETPLAY_TRAVERSAL_PORT);
   const u16 traversal_port_alt = Config::Get(Config::NETPLAY_TRAVERSAL_PORT_ALT);
   const bool is_traversal = static_cast<bool>(useTraversal);
+
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: traversal_host=%s traversal_port=%d traversal_port_alt=%d",
+                      traversal_host.c_str(), traversal_port, traversal_port_alt);
 
   // Create the UI handler
   auto ui = std::make_unique<NetPlay::AndroidNetPlayUI>();
@@ -646,15 +662,25 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
 
   // Create the server
   const u16 listen_port = is_traversal ? Config::Get(Config::NETPLAY_LISTEN_PORT) : host_port;
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: creating server on listen_port=%d (is_traversal=%d)",
+                      listen_port, is_traversal);
+
   auto server = std::make_unique<NetPlay::NetPlayServer>(
       listen_port, static_cast<bool>(useUpnp), ui_ptr,
       NetPlay::NetTraversalConfig{is_traversal, traversal_host, traversal_port,
                                   traversal_port_alt});
 
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: server created, is_connected=%d",
+                      (int)server->is_connected);
+
   if (!server->is_connected)
   {
     __android_log_print(ANDROID_LOG_ERROR, NETPLAY_TAG,
-                        "Failed to start server on port %d", listen_port);
+                        "Failed to start server on port %d (is_traversal=%d). "
+                        "Check if port is in use or if ENet failed to initialize.",
+                        listen_port, is_traversal);
     NetPlay::ClearAndroidNetPlayUI();
     return JNI_FALSE;
   }
@@ -666,10 +692,14 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
   server->SetHostInputAuthority(host_input_authority);
   server->AdjustPadBufferSize(Config::Get(Config::NETPLAY_BUFFER_SIZE));
 
+  const u16 actual_server_port = server->GetPort();
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: server running on actual port %d", actual_server_port);
+
   NetPlay::SetNetPlayServer(std::move(server));
 
   // Set game on the server using a SyncIdentifier
-  // We need to find the game file from cache to get a proper SyncIdentifier
+  bool game_found = false;
   {
     std::lock_guard<std::mutex> lock(s_game_file_cache_mutex);
     if (s_game_file_cache)
@@ -677,24 +707,43 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
       s_game_file_cache->ForEach([&](const std::shared_ptr<const UICommon::GameFile>& file) {
         if (file->GetFilePath() == game_path)
         {
+          game_found = true;
+          __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                              "hostGame: found game '%s' in cache", file->GetLongName().c_str());
           NetPlay::GetNetPlayServer()->ChangeGame(file->GetSyncIdentifier(),
                                                    file->GetLongName());
         }
       });
     }
+    else
+    {
+      __android_log_print(ANDROID_LOG_WARN, NETPLAY_TAG,
+                          "hostGame: game file cache is null!");
+    }
+  }
+  if (!game_found)
+  {
+    __android_log_print(ANDROID_LOG_WARN, NETPLAY_TAG,
+                        "hostGame: game '%s' not found in cache", game_path.c_str());
   }
 
   // Create the client to join our own server
   // Use GetPort() to get the actual port the server bound to (matches Qt behavior)
   const std::string host_ip = "127.0.0.1";
-  const u16 server_port = NetPlay::GetNetPlayServer()->GetPort();
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: creating client to %s:%d", host_ip.c_str(), actual_server_port);
+
   auto client = std::make_unique<NetPlay::NetPlayClient>(
-      host_ip, server_port, ui_ptr, player_name,
+      host_ip, actual_server_port, ui_ptr, player_name,
       NetPlay::NetTraversalConfig{false, traversal_host, traversal_port});
+
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "hostGame: client created, IsConnected=%d", (int)client->IsConnected());
 
   if (!client->IsConnected())
   {
-    __android_log_print(ANDROID_LOG_ERROR, NETPLAY_TAG, "Failed to connect to local server");
+    __android_log_print(ANDROID_LOG_ERROR, NETPLAY_TAG,
+                        "Failed to connect to local server on port %d", actual_server_port);
     NetPlay::ClearNetPlayServer();
     NetPlay::ClearAndroidNetPlayUI();
     return JNI_FALSE;
@@ -708,6 +757,8 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
   Config::SetBase(Config::NETPLAY_HOST_PORT, host_port);
   Config::SetBase(Config::NETPLAY_TRAVERSAL_CHOICE,
                   is_traversal ? std::string("traversal") : std::string("direct"));
+
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG, "hostGame: SUCCESS - session is live");
 
   // Notify connection established
   if (s_on_connection_established)
