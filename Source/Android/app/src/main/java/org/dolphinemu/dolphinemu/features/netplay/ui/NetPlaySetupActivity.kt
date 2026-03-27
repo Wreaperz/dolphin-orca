@@ -222,8 +222,13 @@ class NetPlaySetupActivity : AppCompatActivity() {
                     when (state) {
                         ConnectionState.CONNECTED -> {
                             setConnecting(false)
-                            // Navigate to lobby
-                            val intent = NetPlayLobbyActivity.newIntent(this@NetPlaySetupActivity)
+                            // Navigate to lobby with game info
+                            val port = binding.editHostPort.text.toString().toIntOrNull() ?: 2626
+                            val intent = NetPlayLobbyActivity.newIntent(
+                                this@NetPlaySetupActivity,
+                                gameName = gameName ?: gamePath ?: "",
+                                port = port
+                            )
                             startActivity(intent)
                             finish()
                         }

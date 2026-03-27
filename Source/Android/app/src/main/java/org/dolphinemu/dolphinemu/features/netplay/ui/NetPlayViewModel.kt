@@ -64,6 +64,19 @@ class NetPlayViewModel : ViewModel(), NetPlayListener {
             _connectionState.value = ConnectionState.CONNECTED
             refreshPlayers()
             refreshHostCode()
+            // Sync game name - the server knows the current game
+            val client = try { NativeNetPlay.getPlayers() } catch (_: Exception) { null }
+            // Game name comes from the OnGameChanged callback or is already set on the server
+        }
+    }
+
+    /**
+     * Set the current game name directly (used when the lobby opens
+     * and the game was already set during hosting).
+     */
+    fun setCurrentGame(gameName: String) {
+        if (gameName.isNotEmpty()) {
+            _currentGame.value = gameName
         }
     }
 

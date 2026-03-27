@@ -53,12 +53,17 @@ class NetPlayLobbyActivity : AppCompatActivity() {
         setupRecyclerViews()
         setupChat()
         setupHostControls()
+        setupConnectionInfo()
         setupBufferSlider()
         observeState()
 
         // Initial refresh
         viewModel.refreshPlayers()
         viewModel.refreshHostCode()
+
+        // Set game name from intent extras (passed from setup activity)
+        val gameName = intent.getStringExtra(EXTRA_GAME_NAME) ?: ""
+        viewModel.setCurrentGame(gameName)
     }
 
     override fun onDestroy() {
@@ -121,7 +126,10 @@ class NetPlayLobbyActivity : AppCompatActivity() {
     private fun setupHostControls() {
         val isHost = NativeNetPlay.isHosting()
         binding.layoutHostActions.visibility = if (isHost) View.VISIBLE else View.GONE
-        binding.cardHostCode.visibility = if (isHost) View.VISIBLE else View.GONE
+
+        // Show host code card only when using traversal (room codes)
+        val useTraversal = NativeNetPlay.getSavedUseTraversal()
+        binding.cardHostCode.visibility = if (isHost && useTraversal) View.VISIBLE else View.GONE
 
         playerAdapter.showKickButton = isHost
 
@@ -140,6 +148,20 @@ class NetPlayLobbyActivity : AppCompatActivity() {
                 clipboard.setPrimaryClip(ClipData.newPlainText("NetPlay Host Code", code))
                 Toast.makeText(this, R.string.netplay_code_copied, Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    private fun setupConnectionInfo() {
+        val isHost = NativeNetPlay.isHosting()
+        val useTraversal = NativeNetPlay.getSavedUseTraversal()
+
+        if (isHost && !useTraversal) {
+            // Direct connect: show port so the other player knows what to connect to
+            binding.layoutDirectInfo.visibility = View.VISIBLE
+            val port = intent.getIntExtra(EXTRA_PORT, 2626)
+            binding.textPort.text = port.toString()
+        } else {
+            binding.layoutDirectInfo.visibility = View.GONE
         }
     }
 
@@ -317,8 +339,14 @@ class NetPlayLobbyActivity : AppCompatActivity() {
     }
 
     companion object {
-        fun newIntent(context: Context): Intent {
-            return Intent(context, NetPlayLobbyActivity::class.java)
+        const val EXTRA_GAME_NAME = "game_name"
+        const val EXTRA_PORT = "port"
+
+        fun newIntent(context: Context, gameName: String = "", port: Int = 2626): Intent {
+            return Intent(context, NetPlayLobbyActivity::class.java).apply {
+                putExtra(EXTRA_GAME_NAME, gameName)
+                putExtra(EXTRA_PORT, port)
+            }
         }
     }
 }
