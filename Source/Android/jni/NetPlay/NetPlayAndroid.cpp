@@ -685,9 +685,11 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
   }
 
   // Create the client to join our own server
+  // Use GetPort() to get the actual port the server bound to (matches Qt behavior)
   const std::string host_ip = "127.0.0.1";
+  const u16 server_port = NetPlay::GetNetPlayServer()->GetPort();
   auto client = std::make_unique<NetPlay::NetPlayClient>(
-      host_ip, host_port, ui_ptr, player_name,
+      host_ip, server_port, ui_ptr, player_name,
       NetPlay::NetTraversalConfig{false, traversal_host, traversal_port});
 
   if (!client->IsConnected())
