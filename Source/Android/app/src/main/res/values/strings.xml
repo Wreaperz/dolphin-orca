@@ -1017,4 +1017,18 @@ It can efficiently compress both junk data and encrypted Wii data.
     <string name="netplay_host_netplay">Host NetPlay</string>
     <string name="netplay_join_netplay">Join NetPlay</string>
     <string name="netplay_browse_sessions">Browse Sessions</string>
+    <string name="netplay_mode_direct">Direct IP</string>
+    <string name="netplay_mode_traversal">Traversal</string>
+    <string name="netplay_mode_local">Local</string>
+    <string name="netplay_your_ip">Your IP Address</string>
+    <string name="netplay_waiting_for_players">Waiting for players\u2026</string>
+    <string name="netplay_nearby_hosts">Nearby Hosts</string>
+    <string name="netplay_no_nearby_hosts">No nearby hosts found</string>
+    <string name="netplay_wifi_direct_unavailable">Wi-Fi Direct is not available on this device</string>
+    <string name="netplay_wifi_direct_permission">Location permission is required for Wi-Fi Direct</string>
+    <string name="netplay_wifi_direct_connecting">Connecting via Wi-Fi Direct\u2026</string>
+    <string name="netplay_wifi_direct_connected">Wi-Fi Direct connected</string>
+    <string name="netplay_wifi_direct_failed">Wi-Fi Direct connection failed</string>
+    <string name="netplay_local_session">Local Session</string>
+    <string name="netplay_ip_unavailable">Unable to detect IP</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.annotation.Keep
 import org.dolphinemu.dolphinemu.DolphinApplication
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.UnknownHostException
 
 @Keep
@@ -44,6 +45,26 @@ object NetworkHelper {
         return address.foldIndexed(0) { index, acc, byte ->
             acc or ((byte.toInt() and 0xFF) shl (8 * index))
         }
+    }
+
+    @JvmStatic
+    fun getLocalIpAddress(): String? {
+        // Try the active network first (Wi-Fi, mobile data)
+        getIPv4Link()?.address?.hostAddress?.let { return it }
+
+        // Fallback: scan all network interfaces (catches hotspot, Wi-Fi Direct, etc.)
+        try {
+            for (iface in NetworkInterface.getNetworkInterfaces()) {
+                // Skip loopback and down interfaces
+                if (iface.isLoopback || !iface.isUp) continue
+                for (addr in iface.inetAddresses) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        return addr.hostAddress
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return null
     }
 
     @Keep

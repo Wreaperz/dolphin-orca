@@ -61,13 +61,39 @@
                     android:maxLength="30" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Connection type toggle -->
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switch_traversal"
+            <!-- Connection mode selector -->
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/toggle_connection_mode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="@string/netplay_use_traversal" />
+                app:singleSelection="true"
+                app:selectionRequired="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_mode_direct"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/netplay_mode_direct"
+                    style="@style/Widget.Material3.Button.OutlinedButton" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_mode_traversal"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/netplay_mode_traversal"
+                    style="@style/Widget.Material3.Button.OutlinedButton" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_mode_local"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/netplay_mode_local"
+                    style="@style/Widget.Material3.Button.OutlinedButton" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <!-- Join section (visible when Join tab selected) -->
             <LinearLayout
@@ -77,44 +103,83 @@
                 android:orientation="vertical"
                 android:layout_marginTop="16dp">
 
-                <!-- Host Code / IP Address -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/address_layout"
+                <!-- Direct/Traversal join fields -->
+                <LinearLayout
+                    android:id="@+id/join_manual_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="@string/netplay_host_code"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+                    android:orientation="vertical">
 
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/edit_address"
+                    <!-- Host Code / IP Address -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/address_layout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:inputType="text" />
-                </com.google.android.material.textfield.TextInputLayout>
+                        android:hint="@string/netplay_host_code"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
-                <!-- Port (visible for direct connection) -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/connect_port_layout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="@string/netplay_port"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_address"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="text" />
+                    </com.google.android.material.textfield.TextInputLayout>
 
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/edit_connect_port"
+                    <!-- Port (visible for direct connection) -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/connect_port_layout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:inputType="number"
-                        android:text="2626" />
-                </com.google.android.material.textfield.TextInputLayout>
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/netplay_port"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_join"
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_connect_port"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number"
+                            android:text="2626" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_join"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/netplay_join" />
+                </LinearLayout>
+
+                <!-- Local join: nearby hosts list -->
+                <LinearLayout
+                    android:id="@+id/join_local_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/netplay_join" />
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/netplay_nearby_hosts"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:layout_marginBottom="8dp" />
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/recycler_nearby_hosts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:nestedScrollingEnabled="false" />
+
+                    <TextView
+                        android:id="@+id/text_no_nearby_hosts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/netplay_no_nearby_hosts"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:gravity="center"
+                        android:padding="24dp" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Host section (visible when Host tab selected) -->
@@ -143,30 +208,78 @@
                         android:clickable="true" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- Port -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/host_port_layout"
+                <!-- Direct/Traversal host fields -->
+                <LinearLayout
+                    android:id="@+id/host_network_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="@string/netplay_port"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+                    android:orientation="vertical">
 
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/edit_host_port"
+                    <!-- Port -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/host_port_layout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:inputType="number"
-                        android:text="2626" />
-                </com.google.android.material.textfield.TextInputLayout>
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/netplay_port"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
-                <!-- UPnP -->
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_upnp"
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_host_port"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number"
+                            android:text="2626" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <!-- Host IP (read-only, for Direct mode) -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/host_ip_layout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/netplay_your_ip"
+                        android:visibility="gone"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_host_ip"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="text" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <!-- UPnP -->
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_upnp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/netplay_use_upnp" />
+                </LinearLayout>
+
+                <!-- Local host: waiting indicator -->
+                <LinearLayout
+                    android:id="@+id/host_local_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/netplay_use_upnp" />
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:padding="24dp"
+                    android:visibility="gone">
+
+                    <com.google.android.material.progressindicator.CircularProgressIndicator
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:indeterminate="true" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/netplay_waiting_for_players"
+                        android:textAppearance="?attr/textAppearanceTitleMedium" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button_host"

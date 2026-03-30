@@ -79,6 +79,8 @@ private:
   mutable std::mutex m_boot_mutex;
   std::string m_boot_game_path;
   std::unique_ptr<BootSessionData> m_boot_session_data;
+  SyncIdentifier m_current_game_identifier;
+  std::string m_current_game_name;
 };
 
 // Global singleton for the Android NetPlay UI

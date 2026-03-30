@@ -50,6 +50,19 @@ enum class TraversalState(val nativeValue: Int) {
 }
 
 /**
+ * Connection mode for NetPlay: how the host and client find each other.
+ */
+enum class ConnectionMode(val index: Int) {
+    DIRECT(0),
+    TRAVERSAL(1),
+    LOCAL(2);
+
+    companion object {
+        fun fromIndex(i: Int) = entries.getOrElse(i) { DIRECT }
+    }
+}
+
+/**
  * Connection state for the NetPlay session lifecycle.
  */
 enum class ConnectionState {

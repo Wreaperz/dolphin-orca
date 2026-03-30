@@ -345,6 +345,13 @@ object NativeLibrary {
     @JvmStatic
     external fun RunSystemMenu()
 
+    /**
+     * Begins emulation for a NetPlay session.
+     * Uses the boot session data stored by the native NetPlay UI (contains netplay settings).
+     */
+    @JvmStatic
+    external fun RunNetPlay(path: Array<String>)
+
     @JvmStatic
     external fun ChangeDisc(path: String)
 

@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -143,6 +144,14 @@ void AndroidNetPlayUI::AppendChat(const std::string& msg)
 void AndroidNetPlayUI::OnMsgChangeGame(const SyncIdentifier& sync_identifier,
                                         const std::string& netplay_name)
 {
+  // Store the game identifier so OnMsgStartGame can find the game file
+  m_current_game_identifier = sync_identifier;
+  m_current_game_name = netplay_name;
+
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "OnMsgChangeGame: game='%s' id='%s'",
+                      netplay_name.c_str(), sync_identifier.game_id.c_str());
+
   JNIEnv* env = IDCache::GetEnvForThread();
   if (s_netplay_callbacks_class && s_on_game_changed)
   {
@@ -162,15 +171,52 @@ void AndroidNetPlayUI::OnMsgChangeGBARom(int pad, const NetPlay::GBAConfig& conf
 
 void AndroidNetPlayUI::OnMsgStartGame()
 {
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG, "OnMsgStartGame: starting game boot sequence");
+
+  // Notify UI that game is starting
   JNIEnv* env = IDCache::GetEnvForThread();
   if (s_netplay_callbacks_class && s_on_game_start)
   {
     env->CallStaticVoidMethod(s_netplay_callbacks_class, s_on_game_start);
   }
+
+  // Match Qt's NetPlayDialog::OnMsgStartGame behavior:
+  // Find the game file using the identifier from OnMsgChangeGame, then boot it.
+  auto* client = GetNetPlayClient();
+  if (!client)
+  {
+    __android_log_print(ANDROID_LOG_ERROR, NETPLAY_TAG, "OnMsgStartGame: no client!");
+    return;
+  }
+
+  const auto game = FindGameFile(m_current_game_identifier);
+  if (game)
+  {
+    const std::string path = game->GetFilePath();
+    __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                        "OnMsgStartGame: found game, calling client->StartGame with path: %s",
+                        path.c_str());
+    client->StartGame(path);
+  }
+  else
+  {
+    __android_log_print(ANDROID_LOG_ERROR, NETPLAY_TAG,
+                        "OnMsgStartGame: game not found in cache for id='%s'",
+                        m_current_game_identifier.game_id.c_str());
+  }
 }
 
 void AndroidNetPlayUI::OnMsgStopGame()
 {
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG, "OnMsgStopGame: stopping emulation gracefully");
+
+  // Stop emulation properly so save data cleanup runs
+  auto& system = Core::System::GetInstance();
+  if (Core::IsRunning(system))
+  {
+    Core::QueueHostJob([](Core::System& sys) { Core::Stop(sys); });
+  }
+
   JNIEnv* env = IDCache::GetEnvForThread();
   if (s_netplay_callbacks_class && s_on_game_stop)
   {
@@ -196,6 +242,79 @@ void AndroidNetPlayUI::OnPlayerConnect(const std::string& player)
     env->CallStaticVoidMethod(s_netplay_callbacks_class, s_on_player_connect, j_player);
     env->DeleteLocalRef(j_player);
   }
+
+  // Auto-assign any unassigned players to the next free controller slot
+  auto* server = GetNetPlayServer();
+  auto* client = GetNetPlayClient();
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                      "OnPlayerConnect: player='%s' server=%p client=%p hosting=%d",
+                      player.c_str(), server, client, m_is_hosting ? 1 : 0);
+  if (server && client && m_is_hosting)
+  {
+    const auto players = client->GetPlayers();
+    auto gc_map = server->GetPadMapping();
+    auto wii_map = server->GetWiimoteMapping();
+
+    __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                        "OnPlayerConnect: %zu players, gc_map=[%d,%d,%d,%d] wii_map=[%d,%d,%d,%d]",
+                        players.size(), gc_map[0], gc_map[1], gc_map[2], gc_map[3],
+                        wii_map[0], wii_map[1], wii_map[2], wii_map[3]);
+
+    bool changed = false;
+    for (const auto* p : players)
+    {
+      // Check GC and Wii maps independently — a player may be in one but not the other
+      bool in_gc = false;
+      bool in_wii = false;
+      for (int i = 0; i < 4; i++)
+      {
+        if (gc_map[i] == p->pid) in_gc = true;
+        if (wii_map[i] == p->pid) in_wii = true;
+      }
+
+      if (!in_gc)
+      {
+        for (int i = 0; i < 4; i++)
+        {
+          if (gc_map[i] == 0)
+          {
+            gc_map[i] = p->pid;
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (!in_wii)
+      {
+        for (int i = 0; i < 4; i++)
+        {
+          if (wii_map[i] == 0)
+          {
+            wii_map[i] = p->pid;
+            changed = true;
+            break;
+          }
+        }
+      }
+
+      if (!in_gc || !in_wii)
+      {
+        __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                            "Auto-assigned player '%s' (pid=%d) gc=%d->%d wii=%d->%d",
+                            p->name.c_str(), p->pid, in_gc, 1, in_wii, 1);
+      }
+    }
+
+    if (changed)
+    {
+      server->SetPadMapping(gc_map);
+      server->SetWiimoteMapping(wii_map);
+      __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                          "Updated mappings: gc=[%d,%d,%d,%d] wii=[%d,%d,%d,%d]",
+                          gc_map[0], gc_map[1], gc_map[2], gc_map[3],
+                          wii_map[0], wii_map[1], wii_map[2], wii_map[3]);
+    }
+  }
 }
 
 void AndroidNetPlayUI::OnPlayerDisconnect(const std::string& player)
@@ -206,6 +325,43 @@ void AndroidNetPlayUI::OnPlayerDisconnect(const std::string& player)
     jstring j_player = ToJString(env, player);
     env->CallStaticVoidMethod(s_netplay_callbacks_class, s_on_player_disconnect, j_player);
     env->DeleteLocalRef(j_player);
+  }
+
+  // Free controller slots for players no longer in the session
+  auto* server = GetNetPlayServer();
+  auto* client = GetNetPlayClient();
+  if (server && client && m_is_hosting)
+  {
+    auto gc_map = server->GetPadMapping();
+    auto wii_map = server->GetWiimoteMapping();
+    const auto active_players = client->GetPlayers();
+
+    std::set<NetPlay::PlayerId> active_pids;
+    for (const auto* p : active_players)
+      active_pids.insert(p->pid);
+
+    bool changed = false;
+    for (int i = 0; i < 4; i++)
+    {
+      if (gc_map[i] != 0 && active_pids.find(gc_map[i]) == active_pids.end())
+      {
+        gc_map[i] = 0;
+        changed = true;
+      }
+      if (wii_map[i] != 0 && active_pids.find(wii_map[i]) == active_pids.end())
+      {
+        wii_map[i] = 0;
+        changed = true;
+      }
+    }
+    if (changed)
+    {
+      server->SetPadMapping(gc_map);
+      server->SetWiimoteMapping(wii_map);
+      __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                          "Freed controller slots for disconnected player '%s'",
+                          player.c_str());
+    }
   }
 }
 
@@ -243,6 +399,15 @@ void AndroidNetPlayUI::OnDesync(u32 frame, const std::string& player)
 
 void AndroidNetPlayUI::OnConnectionLost()
 {
+  __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG, "OnConnectionLost: stopping emulation gracefully");
+
+  // Stop emulation properly so save data cleanup runs
+  auto& system = Core::System::GetInstance();
+  if (Core::IsRunning(system))
+  {
+    Core::QueueHostJob([](Core::System& sys) { Core::Stop(sys); });
+  }
+
   JNIEnv* env = IDCache::GetEnvForThread();
   if (s_netplay_callbacks_class && s_on_connection_lost)
   {
@@ -445,15 +610,13 @@ void AndroidNetPlayUI::SetChunkedProgress(int pid, u64 progress)
 
 void AndroidNetPlayUI::SetHostWiiSyncData(std::vector<u64> titles, std::string redirect_folder)
 {
-  // Store the Wii sync data on the client for when game starts.
-  // The filesystem is created from the NAND path; the actual sync data
-  // is already written to disk by the chunked data transfer.
+  // For the HOST: pass the title list but NO filesystem, so that
+  // InitializeWiiFileSystemContents falls back to configured_fs (the real NAND
+  // with the player's actual save data). Passing a netplay temp FS here would
+  // cause the host's save to be overwritten with an empty one.
   if (s_netplay_client)
   {
-    const std::string wii_root =
-        File::GetUserPath(D_USER_IDX) + "Wii" GC_MEMCARD_NETPLAY DIR_SEP;
-    auto fs = std::make_unique<IOS::HLE::FS::HostFileSystem>(wii_root);
-    s_netplay_client->SetWiiSyncData(std::move(fs), std::move(titles),
+    s_netplay_client->SetWiiSyncData(nullptr, std::move(titles),
                                      std::move(redirect_folder));
   }
 }
@@ -759,6 +922,22 @@ Java_org_dolphinemu_dolphinemu_features_netplay_NativeNetPlay_hostGame(
                   is_traversal ? std::string("traversal") : std::string("direct"));
 
   __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG, "hostGame: SUCCESS - session is live");
+
+  // Auto-assign host (pid=1) to controller slot 1 for both GC pads and Wii Remotes.
+  // On Qt, this is done manually via the PadMappingDialog. On Android, we auto-assign
+  // since there's no pad assignment UI yet.
+  {
+    auto* server = NetPlay::GetNetPlayServer();
+    if (server)
+    {
+      NetPlay::PadMappingArray gc_map = {1, 0, 0, 0};
+      NetPlay::PadMappingArray wii_map = {1, 0, 0, 0};
+      server->SetPadMapping(gc_map);
+      server->SetWiimoteMapping(wii_map);
+      __android_log_print(ANDROID_LOG_INFO, NETPLAY_TAG,
+                          "hostGame: auto-assigned host to pad slot 1 and wiimote slot 1");
+    }
+  }
 
   // Notify connection established
   if (s_on_connection_established)

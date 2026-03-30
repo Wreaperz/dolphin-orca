@@ -68,6 +68,7 @@
 #include "jni/AndroidCommon/AndroidCommon.h"
 #include "jni/AndroidCommon/IDCache.h"
 #include "jni/Host.h"
+#include "jni/NetPlay/NetPlayAndroid.h"
 
 namespace
 {
@@ -663,6 +664,30 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_RunSystemMen
                                                                                   jclass)
 {
   Run(env, std::make_unique<BootParameters>(BootParameters::NANDTitle{Titles::SYSTEM_MENU}), false);
+}
+
+JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_RunNetPlay(
+    JNIEnv* env, jclass, jobjectArray jPaths)
+{
+  auto paths = JStringArrayToVector(env, jPaths);
+  ASSERT(!paths.empty());
+  __android_log_print(ANDROID_LOG_INFO, DOLPHIN_TAG, "RunNetPlay: %s", paths[0].c_str());
+
+  // Get the boot session data stored by AndroidNetPlayUI::BootGame()
+  // This contains the netplay settings that BootCore needs.
+  auto* ui = NetPlay::GetAndroidNetPlayUI();
+  auto boot_session_data = ui ? ui->GetBootSessionData() : std::make_unique<BootSessionData>();
+
+  const auto* np_settings = boot_session_data->GetNetplaySettings();
+  __android_log_print(ANDROID_LOG_INFO, DOLPHIN_TAG,
+                      "RunNetPlay: has_ui=%d has_bsd=%d has_netplay_settings=%d "
+                      "is_hosting=%d savedata_load=%d savedata_write=%d",
+                      ui != nullptr, boot_session_data != nullptr, np_settings != nullptr,
+                      np_settings ? np_settings->is_hosting : -1,
+                      np_settings ? np_settings->savedata_load : -1,
+                      np_settings ? np_settings->savedata_write : -1);
+
+  Run(env, BootParameters::GenerateFromFile(paths, std::move(*boot_session_data)), false);
 }
 
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_ChangeDisc(JNIEnv* env, jclass,

@@ -339,6 +339,10 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
     }
 
     override fun onDestroy() {
+        // Stop emulation properly so save data cleanup runs (e.g. swipe-to-close)
+        if (NativeLibrary.IsRunning()) {
+            NativeLibrary.StopEmulation()
+        }
         super.onDestroy()
         settings.close()
     }

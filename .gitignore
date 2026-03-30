@@ -43,3 +43,5 @@ CMakeLists.txt.user
 /.vscode/
 # Ignore flatpak-builder's cache dir
 .flatpak-builder
+# Ignore custom logs I used to debug Thor issues
+ayn_logs/

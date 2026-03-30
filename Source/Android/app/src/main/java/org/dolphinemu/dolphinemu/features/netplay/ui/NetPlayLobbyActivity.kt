@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -28,6 +29,7 @@ import org.dolphinemu.dolphinemu.R
 import org.dolphinemu.dolphinemu.activities.EmulationActivity
 import org.dolphinemu.dolphinemu.databinding.ActivityNetplayLobbyBinding
 import org.dolphinemu.dolphinemu.features.netplay.ChatMessage
+import org.dolphinemu.dolphinemu.features.netplay.ConnectionMode
 import org.dolphinemu.dolphinemu.features.netplay.ConnectionState
 import org.dolphinemu.dolphinemu.features.netplay.NativeNetPlay
 import org.dolphinemu.dolphinemu.features.netplay.NetPlayPlayer
@@ -39,6 +41,7 @@ class NetPlayLobbyActivity : AppCompatActivity() {
 
     private val playerAdapter = PlayerAdapter()
     private val chatAdapter = ChatAdapter()
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeHelper.setTheme(this)
@@ -48,6 +51,7 @@ class NetPlayLobbyActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         viewModel.register()
+        acquireWifiLock()
 
         setupToolbar()
         setupRecyclerViews()
@@ -67,8 +71,32 @@ class NetPlayLobbyActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        releaseWifiLock()
         super.onDestroy()
         viewModel.unregister()
+    }
+
+    private fun acquireWifiLock() {
+        try {
+            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return
+            wifiLock = wifiManager.createWifiLock(
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                "DolphinNetPlay"
+            ).apply { acquire() }
+        } catch (_: Exception) {
+            // WiFi may be off (hotspot mode) — lock is optional, not critical
+            wifiLock = null
+        }
+    }
+
+    private fun releaseWifiLock() {
+        try {
+            wifiLock?.let {
+                if (it.isHeld) it.release()
+            }
+        } catch (_: Exception) {}
+        wifiLock = null
     }
 
     override fun onBackPressed() {
@@ -127,9 +155,11 @@ class NetPlayLobbyActivity : AppCompatActivity() {
         val isHost = NativeNetPlay.isHosting()
         binding.layoutHostActions.visibility = if (isHost) View.VISIBLE else View.GONE
 
-        // Show host code card only when using traversal (room codes)
-        val useTraversal = NativeNetPlay.getSavedUseTraversal()
-        binding.cardHostCode.visibility = if (isHost && useTraversal) View.VISIBLE else View.GONE
+        val connectionMode = ConnectionMode.fromIndex(
+            intent.getIntExtra(EXTRA_CONNECTION_MODE, 0)
+        )
+        binding.cardHostCode.visibility =
+            if (isHost && connectionMode == ConnectionMode.TRAVERSAL) View.VISIBLE else View.GONE
 
         playerAdapter.showKickButton = isHost
 
@@ -153,9 +183,11 @@ class NetPlayLobbyActivity : AppCompatActivity() {
 
     private fun setupConnectionInfo() {
         val isHost = NativeNetPlay.isHosting()
-        val useTraversal = NativeNetPlay.getSavedUseTraversal()
+        val connectionMode = ConnectionMode.fromIndex(
+            intent.getIntExtra(EXTRA_CONNECTION_MODE, 0)
+        )
 
-        if (isHost && !useTraversal) {
+        if (isHost && connectionMode == ConnectionMode.DIRECT) {
             // Direct connect: show port so the other player knows what to connect to
             binding.layoutDirectInfo.visibility = View.VISIBLE
             val port = intent.getIntExtra(EXTRA_PORT, 2626)
@@ -341,11 +373,18 @@ class NetPlayLobbyActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_GAME_NAME = "game_name"
         const val EXTRA_PORT = "port"
+        const val EXTRA_CONNECTION_MODE = "connection_mode"
 
-        fun newIntent(context: Context, gameName: String = "", port: Int = 2626): Intent {
+        fun newIntent(
+            context: Context,
+            gameName: String = "",
+            port: Int = 2626,
+            connectionMode: Int = 0
+        ): Intent {
             return Intent(context, NetPlayLobbyActivity::class.java).apply {
                 putExtra(EXTRA_GAME_NAME, gameName)
                 putExtra(EXTRA_PORT, port)
+                putExtra(EXTRA_CONNECTION_MODE, connectionMode)
             }
         }
     }
